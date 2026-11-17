@@ -3,9 +3,28 @@
    Bright, airy, modern template with Christian warmth
    ═══════════════════════════════════════════════════════════ */
 
+/* ─── MODERN PLATFORM BASELINE ─── */
+/* [dark-mode] Declare the scheme so native widgets — date picker, select menus,
+   scrollbars, autofill — render in the site's light palette instead of the OS
+   default. This is the one line that fixes "the form looks grey on Windows". */
+:root {
+  color-scheme: light;
+  /* [animate-to-intrinsic-sizes] Makes height/block-size animatable to `auto`,
+     which is what the old max-height:500px hack was imitating. */
+  interpolate-size: allow-keywords;
+}
+
 /* ─── RESET & BASE ─── */
 *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
-html { scroll-behavior: smooth; scroll-padding-top: 72px; font-size: 16px; }
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 72px;
+  font-size: 16px;
+  /* [customize-scrollbar-color-and-thickness] one standard declaration instead of
+     five ::-webkit-scrollbar rules, which never worked in Firefox anyway. */
+  scrollbar-color: #c9c3b6 #fdfcf9;
+  scrollbar-width: thin;
+}
 body {
   font-family: 'Montserrat', sans-serif;
   color: #2c2c2c;
@@ -22,7 +41,10 @@ h1, h2, h3, h4, h5, h6 {
   font-family: 'Cormorant Garamond', serif;
   font-weight: 400;
   line-height: 1.2;
+  /* [improve-text-layout-and-legibility] no more orphaned last words in headlines */
+  text-wrap: balance;
 }
+p, li, .lead { text-wrap: pretty; }
 
 /* ─── UTILITIES ─── */
 .container { max-width: 1200px; margin: 0 auto; padding: 0 24px; }
@@ -212,14 +234,17 @@ h1, h2, h3, h4, h5, h6 {
     padding: 0 24px;
     gap: 0;
     border-bottom: 1px solid #eee;
-    max-height: 0;
+    /* [animate-to-intrinsic-sizes] height:auto is only animatable because
+       :root declares interpolate-size: allow-keywords. Browsers without it
+       still open and close correctly — they just do it without the tween. */
+    height: 0;
     opacity: 0;
     overflow: hidden;
     box-shadow: 0 4px 20px rgba(0,0,0,0.06);
-    transition: max-height 0.35s ease, opacity 0.25s ease, padding 0.35s ease, gap 0.35s ease;
+    transition: height 0.35s ease, opacity 0.25s ease, padding 0.35s ease, gap 0.35s ease;
   }
   .nav-links.open {
-    max-height: 500px;
+    height: auto;
     opacity: 1;
     padding: 24px;
     gap: 0;
@@ -687,25 +712,47 @@ h1, h2, h3, h4, h5, h6 {
   color: #6e6961;
 }
 
-/* Lightbox */
+/* Lightbox — a native <dialog>.
+   [dialog] showModal() puts it in the top layer and makes the page behind inert:
+   Tab can no longer reach the FAQ links, Esc closes, and focus returns to the
+   thumbnail on close. No manual focus trapping.
+   [animate-to-from-top-layer] @starting-style + transition-behavior: allow-discrete
+   animates both directions — the exit needs the `display`/`overlay` transitions.
+   [light-dismiss-a-dialog] closedby="any" gives backdrop-click dismissal in the
+   platform; script.js keeps the fallback for browsers without it. */
 .lightbox {
   position: fixed;
   inset: 0;
-  background: rgba(44,44,44,0.95);
-  z-index: 2000;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  opacity: 0;
-  visibility: hidden;
-  transition: opacity 0.3s ease, visibility 0.3s ease;
+  margin: auto;
+  width: max-content;
+  height: max-content;
+  max-width: 90vw;
+  max-height: 85vh;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #fff;
+  overflow: visible;
   touch-action: none;
   overscroll-behavior: contain;
+
+  opacity: 0;
+  transition: opacity 0.3s ease, display 0.3s allow-discrete, overlay 0.3s allow-discrete;
 }
-.lightbox.open {
+.lightbox[open] {
   opacity: 1;
-  visibility: visible;
+  @starting-style { opacity: 0; }
 }
+.lightbox::backdrop {
+  background-color: rgb(44 44 44 / 0);
+  transition: background-color 0.3s ease, display 0.3s allow-discrete, overlay 0.3s allow-discrete;
+}
+.lightbox[open]::backdrop {
+  background-color: rgb(44 44 44 / 0.95);
+  @starting-style { background-color: rgb(44 44 44 / 0); }
+}
+/* the page behind a modal must not scroll either */
+html:has(dialog.lightbox[open]) { overflow: hidden; }
 .lightbox-content {
   max-width: 90%;
   max-height: 85vh;
@@ -719,7 +766,7 @@ h1, h2, h3, h4, h5, h6 {
   transition: opacity 0.2s ease;
 }
 .lightbox-close {
-  position: absolute;
+  position: fixed;
   top: 2rem;
   right: 2rem;
   background: none;
@@ -734,7 +781,7 @@ h1, h2, h3, h4, h5, h6 {
 }
 .lightbox-close:hover { opacity: 1; }
 .lightbox-prev, .lightbox-next {
-  position: absolute;
+  position: fixed;
   top: 50%;
   transform: translateY(-50%);
   background: none;
@@ -759,6 +806,16 @@ h1, h2, h3, h4, h5, h6 {
   }
   .portfolio-tall { grid-row: span 1; }
 }
+
+/* [animate-to-intrinsic-sizes] ::details-content is the scrollable box the
+   browser creates for a <details>; animating its block-size from 0 to auto is
+   the platform version of the max-height trick, and it never clips long answers. */
+.faq-item::details-content {
+  block-size: 0;
+  overflow: hidden;
+  transition: block-size 0.3s ease, content-visibility 0.3s allow-discrete;
+}
+.faq-item[open]::details-content { block-size: auto; }
 
 /* ═══════════════════════════════════════════════════════════
    PROCESS
@@ -950,6 +1007,29 @@ h1, h2, h3, h4, h5, h6 {
   color: #686868;
   margin-bottom: 6px;
 }
+/* [validate-input-after-interaction] A field is only styled invalid once the user
+   has typed in it and left — never on page load, and never for a field they have
+   not touched yet. :user-invalid does exactly that; :invalid would flag the empty
+   required fields immediately. */
+.form-field input:user-invalid,
+.form-field select:user-invalid,
+.form-field textarea:user-invalid {
+  border-color: #b4553f;
+  background: #fdf6f4;
+}
+.form-field input:user-invalid:focus-visible,
+.form-field select:user-invalid:focus-visible,
+.form-field textarea:user-invalid:focus-visible {
+  outline: 2px solid #b4553f;
+  outline-offset: 1px;
+}
+/* [style-parent-with-has] the label can see its own field's state */
+.form-field:has(input:user-invalid) label,
+.form-field:has(select:user-invalid) label,
+.form-field:has(textarea:user-invalid) label {
+  color: #b4553f;
+}
+
 .form-field input,
 .form-field select,
 .form-field textarea {

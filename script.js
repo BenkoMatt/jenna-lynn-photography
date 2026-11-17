@@ -128,14 +128,15 @@ function openLightbox(index) {
   getVisibleItems();
   currentLightboxIndex = index;
   showLightboxImage();
-  lightbox.classList.add('open');
-  lightbox.setAttribute('aria-hidden', 'false');
+  /* showModal() — not show() — is what gives us the top layer, the focus trap
+     and the inert page behind. The browser also returns focus to whatever was
+     focused when it opened, so the trigger thumbnail gets it back on close. */
+  lightbox.showModal();
   document.body.style.overflow = 'hidden';
 }
 
 function closeLightbox() {
-  lightbox.classList.remove('open');
-  lightbox.setAttribute('aria-hidden', 'true');
+  if (lightbox.open) lightbox.close();
   document.body.style.overflow = '';
 }
 
@@ -152,9 +153,27 @@ function prevLightbox() {
 }
 
 portfolioItems.forEach(function(item) {
+  /* The tiles were divs with a click handler: unreachable by keyboard, and with
+     nothing focused when the dialog opened, focus had nowhere to return to.
+     Exposing them as buttons fixes both. */
+  if (!item.hasAttribute('tabindex')) item.setAttribute('tabindex', '0');
+  if (!item.hasAttribute('role')) item.setAttribute('role', 'button');
+  var thumb = item.querySelector('img');
+  if (thumb && thumb.alt && !item.hasAttribute('aria-label')) {
+    item.setAttribute('aria-label', 'Open photo: ' + thumb.alt);
+  }
+
   item.addEventListener('click', function() {
     var allIndex = Array.prototype.indexOf.call(portfolioItems, item);
     openLightbox(allIndex);
+  });
+
+  item.addEventListener('keydown', function(e) {
+    if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') {
+      e.preventDefault();
+      var allIndex = Array.prototype.indexOf.call(portfolioItems, item);
+      openLightbox(allIndex);
+    }
   });
 });
 
@@ -162,15 +181,21 @@ if (lightboxClose) lightboxClose.addEventListener('click', closeLightbox);
 if (lightboxNext) lightboxNext.addEventListener('click', function(e) { e.stopPropagation(); nextLightbox(); });
 if (lightboxPrev) lightboxPrev.addEventListener('click', function(e) { e.stopPropagation(); prevLightbox(); });
 
-if (lightbox) {
+/* closedby="any" handles backdrop dismissal natively. Fallback for browsers
+   that predate it: a click whose target is the dialog itself, outside the image. */
+if (lightbox && !('closedBy' in HTMLDialogElement.prototype)) {
   lightbox.addEventListener('click', function(e) {
-    if (e.target === lightbox) closeLightbox();
+    if (e.target !== lightbox) return;
+    var r = lightbox.getBoundingClientRect();
+    var inside = r.top <= e.clientY && e.clientY <= r.top + r.height &&
+                 r.left <= e.clientX && e.clientX <= r.left + r.width;
+    if (!inside) closeLightbox();
   });
 }
 
 document.addEventListener('keydown', function(e) {
-  if (!lightbox || !lightbox.classList.contains('open')) return;
-  if (e.key === 'Escape') closeLightbox();
+  if (!lightbox || !lightbox.open) return;
+  /* Esc is handled by the dialog itself (cancel -> close). Arrows are ours. */
   if (e.key === 'ArrowRight') nextLightbox();
   if (e.key === 'ArrowLeft') prevLightbox();
 });
