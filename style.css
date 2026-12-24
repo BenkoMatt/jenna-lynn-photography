@@ -393,6 +393,9 @@ p, li, .lead { text-wrap: pretty; }
 }
 .about-image-inner img {
   width: 100%;
+  /* The portrait carries width/height attributes for layout stability; without this the
+     HTML height (1680) wins and the photo renders squashed instead of keeping its ratio. */
+  height: auto;
   border-radius: 4px;
   display: block;
   --base-scale: 1;
